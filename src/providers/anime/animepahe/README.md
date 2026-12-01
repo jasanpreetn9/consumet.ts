@@ -22,9 +22,10 @@ AnimePahe ([animepahe.by](https://animepahe.by)) is scraped for search, info and
 
 <h4>Parameters</h4>
 
-| Parameter | Type     | Description                                                |
-| --------- | -------- | ---------------------------------------------------------- |
-| query     | `string` | Query to search for. The site returns one page of matches. |
+| Parameter       | Type     | Description                                 |
+| --------------- | -------- | ------------------------------------------- |
+| query           | `string` | Query to search for.                        |
+| page (optional) | `number` | Page number, 24 results each (default: 1).  |
 
 ```ts
 animepahe.search('frieren').then(data => console.log(data));
@@ -36,12 +37,13 @@ Returns a promise that resolves to [`ISearch<IAnimeResult>`](../../../core/types
 {
   currentPage: 1,
   hasNextPage: false,
+  totalPages: 1,
   results: [
     {
-      id: 'frieren-beyond-journeys-end',
+      id: 'frieren-beyond-journeys-end-3f1qe5',
       title: 'Frieren: Beyond Journey’s End',
-      url: 'https://animepahe.by/anime/frieren-beyond-journeys-end/',
-      image: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-qQTzQnEJJ3oB.jpg'
+      url: 'https://animepahe.by/anime/frieren-beyond-journeys-end-3f1qe5',
+      image: 'https://...'
     },
     {...}
   ]
@@ -57,29 +59,28 @@ Returns a promise that resolves to [`ISearch<IAnimeResult>`](../../../core/types
 | animeId   | `string` | Anime id, from the `id` of a search result. |
 
 ```ts
-animepahe.fetchAnimeInfo('frieren-beyond-journeys-end').then(data => console.log(data));
+animepahe.fetchAnimeInfo('frieren-beyond-journeys-end-3f1qe5').then(data => console.log(data));
 ```
 
 Returns a promise that resolves to [`IAnimeInfo`](../../../core/types/anime.ts):
 
 ```js
 {
-  id: 'frieren-beyond-journeys-end',
+  id: 'frieren-beyond-journeys-end-3f1qe5',
   malId: 52991,
-  anilistId: 154587,
   title: 'Frieren: Beyond Journey’s End',
-  japaneseTitle: '葬送のフリーレン',
-  synonyms: ['Frieren at the Funeral', ...],
+  romajiTitle: 'Sousou no Frieren',
+  synonyms: ['Sousou no Frieren'],
   description: 'The adventure is over but life goes on for an elf mage...',
   type: 'TV',
   status: 'Completed',
   season: 'FALL',
   releaseDate: '2023',
-  studios: ['MADHOUSE'],
+  studios: ['Madhouse'],
   genres: ['Adventure', 'Drama', 'Fantasy'],
   totalEpisodes: 28,
   episodes: [
-    { id: '52991/1', number: 1, url: 'https://animepahe.by/watch/frieren-beyond-journeys-end-ep-1/' },
+    { id: '52991/1', number: 1, url: 'https://animepahe.by/watch/frieren-beyond-journeys-end-3f1qe5/ep-1' },
     {...}
   ]
 }

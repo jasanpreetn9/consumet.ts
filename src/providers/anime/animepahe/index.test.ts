@@ -6,20 +6,29 @@ jest.setTimeout(120000);
 
 const animepahe = new AnimePahe(undefined, fixtureAdapter(__dirname));
 
-const FRIEREN = 'frieren-beyond-journeys-end';
+const FRIEREN = 'frieren-beyond-journeys-end-3f1qe5';
 const FRIEREN_EP1 = '52991/1';
 
 test('search: returns a filled array of anime', async () => {
   const data = await animepahe.search('frieren');
   expect(data.results).not.toEqual([]);
-  expect(data.results[0].id).toBe(FRIEREN);
+  expect(data.results.map(result => result.id)).toContain(FRIEREN);
+  expect(data.hasNextPage).toBe(false);
 });
 
-test('fetchAnimeInfo: returns anime info with MAL and AniList ids', async () => {
+test('search: pages through broad queries', async () => {
+  const data = await animepahe.search('a', 2);
+  expect(data.currentPage).toBe(2);
+  expect(data.hasNextPage).toBe(true);
+  expect(data.totalPages).toBeGreaterThan(2);
+  expect(data.results.length).toBe(24);
+});
+
+test('fetchAnimeInfo: returns anime info with the MAL id', async () => {
   const data = await animepahe.fetchAnimeInfo(FRIEREN);
   expect(data.title).toBeTruthy();
   expect(data.malId).toBe(52991);
-  expect(data.anilistId).toBe(154587);
+  expect(data.romajiTitle).toBe('Sousou no Frieren');
   expect(data.genres).toContain('Fantasy');
   expect(data.episodes!.length).toBe(28);
   expect(data.episodes![0].id).toBe(FRIEREN_EP1);

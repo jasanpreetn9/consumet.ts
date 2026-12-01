@@ -40,7 +40,7 @@ const STATUS: Record<string, MediaStatus> = {
  * MyAnimeList id. `Megavid` (the default) returns a direct HLS stream;
  * `Megaplay` only returns an `embedURL` to show in an iframe.
  *
- * Anime ids are AnimePahe slugs, e.g. `frieren-beyond-journeys-end`. Episode
+ * Anime ids are AnimePahe ids, e.g. `frieren-beyond-journeys-end-3f1qe5`. Episode
  * ids have the form `<malId>/<episode>`, e.g. `52991/1`.
  */
 class AnimePahe extends AnimeParser {
@@ -49,85 +49,104 @@ class AnimePahe extends AnimeParser {
   protected override readonly isDubAvailableSeparately = true;
 
   /**
-   * @param query Search query. The site returns one page of best matches.
+   * @param query Search query
+   * @param page Page number (default: 1)
    */
-  override search = async (query: string): Promise<ISearch<IAnimeResult>> => {
-    const { data } = await this.client.get(`${this.baseUrl}/wp-admin/admin-ajax.php`, {
-      params: { action: 'animepahe_search', q: query },
-      headers: { 'X-Requested-With': 'XMLHttpRequest' },
-    });
+  override search = async (query: string, page: number = 1): Promise<ISearch<IAnimeResult>> => {
+    const { data } = await this.client.get(`${this.baseUrl}/filter`, { params: { keyword: query, page } });
     const $ = load(data);
 
-    const results = $('.search-results li a')
-      .map((_, el): IAnimeResult => {
+    const seen = new Set<string>();
+    const results = $('main a[href*="/watch/"]')
+      .filter((_, el) => $(el).find('img').length > 0)
+      .map((_, el): IAnimeResult | undefined => {
         const a = $(el);
-        const slug = /\/anime\/([^/]+)\/?/.exec(a.attr('href') ?? '')?.[1] ?? '';
+        const id = this.animeIdFromUrl(a.attr('href'));
+        if (!id || seen.has(id)) return undefined;
+        seen.add(id);
+        const img = a.find('img').first();
         return {
-          id: slug,
-          title: a.attr('title') || a.find('.result-title').text().trim(),
-          url: `${this.baseUrl}/anime/${slug}/`,
-          image: a.find('img').attr('data-src') || a.find('img').attr('src'),
+          id,
+          title: img.attr('alt')?.trim() || a.text().replace(/\s+/g, ' ').trim(),
+          url: `${this.baseUrl}/anime/${id}`,
+          image: img.attr('data-src') || img.attr('src'),
         };
       })
       .get()
-      .filter(result => result.id);
+      .filter((result): result is IAnimeResult => !!result);
 
-    return { currentPage: 1, hasNextPage: false, results };
+    const totalPages = Math.max(
+      page,
+      ...$('a[href*="page="]')
+        .map((_, a) => Number(/[?&]page=(\d+)/.exec($(a).attr('href') ?? '')?.[1] ?? 0))
+        .get(),
+    );
+    return { currentPage: page, hasNextPage: $('a[rel="next"]').length > 0, totalPages, results };
   };
 
   /**
-   * @param animeId AnimePahe slug from search results, e.g. `frieren-beyond-journeys-end`
+   * @param animeId AnimePahe id from search results, e.g. `frieren-beyond-journeys-end-3f1qe5`
    */
   override fetchAnimeInfo = async (animeId: string): Promise<IAnimeInfo> => {
-    const { data } = await this.client.get(`${this.baseUrl}/anime/${encodeURIComponent(animeId)}/`);
+    const { data } = await this.client.get(`${this.baseUrl}/anime/${encodeURIComponent(animeId)}`);
     const $ = load(data);
 
     const malId = /myanimelist\.net\/anime\/(\d+)/.exec(data)?.[1];
     if (!malId) throw new Error(`[${this.name}] No MyAnimeList id on the page for '${animeId}'`);
     const anilistId = /anilist\.co\/anime\/(\d+)/.exec(data)?.[1];
 
-    const field = (label: string) => this.infoField($, label);
+    const field = (...labels: string[]) => this.infoField($, labels);
     const [season, year] = field('Season').split(/\s+/);
     const numbers = [
       ...new Set(
-        [...data.matchAll(new RegExp(`/watch/${this.escape(animeId)}-ep-(\\d+)/`, 'g'))].map(m =>
+        [...data.matchAll(new RegExp(`/watch/${this.escape(animeId)}/ep-(\\d+)`, 'g'))].map(m =>
           Number(m[1]),
         ),
       ),
     ].sort((a, b) => a - b);
 
+    const h1 = $('main h1').first();
+    const poster = $('main img')
+      .filter((_, img) => ($(img).attr('alt') ?? '').startsWith('Poster of'))
+      .first();
+    const summary =
+      $('main [role="tabpanel"]').first().children().first().text().trim() ||
+      $('meta[property="og:description"]').attr('content')?.trim();
+
     return {
       id: animeId,
       malId: Number(malId),
       anilistId: anilistId ? Number(anilistId) : undefined,
-      title: $('h1 span').first().text().trim() || $('h1').first().text().trim(),
-      japaneseTitle: $('h2.japanese').first().text().trim() || undefined,
-      synonyms: field('Synonyms')
+      title: h1.text().trim(),
+      romajiTitle: h1.next('p').text().trim() || undefined,
+      synonyms: field('Synonyms', 'Also known as')
         .split(',')
         .map(name => name.trim())
         .filter(Boolean),
-      url: `${this.baseUrl}/anime/${animeId}/`,
-      image: $('.anime-poster img').attr('src'),
-      description: $('.anime-synopsis p')
-        .map((_, p) => $(p).text().trim())
-        .get()
-        .join('\n\n'),
+      url: `${this.baseUrl}/anime/${animeId}`,
+      image: poster.attr('data-src') || poster.attr('src') || $('meta[property="og:image"]').attr('content'),
+      description: summary || undefined,
       type: (field('Type') || undefined) as MediaFormat | undefined,
       status: STATUS[field('Status')] ?? MediaStatus.UNKNOWN,
       season: season?.toUpperCase() || undefined,
       releaseDate: year ?? (field('Aired') || undefined),
-      studios: field('Studios')
+      studios: field('Studios', 'Studio')
         .split(',')
         .map(studio => studio.trim())
         .filter(Boolean),
-      genres: $('.anime-genre li')
-        .map((_, li) => $(li).text().trim())
-        .get(),
-      totalEpisodes: Number(field('Episode')) || numbers.length,
+      genres: [
+        ...new Set(
+          $('main a[href*="/genre/"]')
+            .map((_, a) => $(a).text().trim())
+            .get()
+            .filter(Boolean),
+        ),
+      ],
+      totalEpisodes: Number(field('Episodes', 'Episode')) || numbers.length,
       episodes: numbers.map((number): IAnimeEpisode => ({
         id: `${malId}/${number}`,
         number,
-        url: `${this.baseUrl}/watch/${animeId}-ep-${number}/`,
+        url: `${this.baseUrl}/watch/${animeId}/ep-${number}`,
       })),
     };
   };
@@ -197,13 +216,19 @@ class AnimePahe extends AnimeParser {
     };
   };
 
-  /** Value of a "Label: value" paragraph in the info sidebar. */
-  private infoField = ($: CheerioAPI, label: string): string => {
-    const p = $('.anime-info p')
-      .filter((_, el) => $(el).text().trim().startsWith(`${label}:`))
-      .first();
-    return p.text().replace(`${label}:`, '').replace(/\s+/g, ' ').trim();
+  /** Value of a "<strong>Label:</strong> value" paragraph in the info block. */
+  private infoField = ($: CheerioAPI, labels: string[]): string => {
+    for (const label of labels) {
+      const p = $('main p')
+        .filter((_, el) => $(el).children('strong').first().text().trim() === `${label}:`)
+        .first();
+      if (p.length) return p.text().replace(`${label}:`, '').replace(/\s+/g, ' ').trim();
+    }
+    return '';
   };
+
+  /** The anime id from a `/watch/<id>` or `/watch/<id>/ep-<n>` link. */
+  private animeIdFromUrl = (href?: string): string | undefined => /\/watch\/([^/?#]+)/.exec(href ?? '')?.[1];
 
   private escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
