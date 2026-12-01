@@ -13,6 +13,15 @@ test('search: returns a filled array of anime', async () => {
   const data = await animepahe.search('frieren');
   expect(data.results).not.toEqual([]);
   expect(data.results.map(result => result.id)).toContain(FRIEREN);
+  expect(data.hasNextPage).toBe(false);
+});
+
+test('search: pages through broad queries', async () => {
+  const data = await animepahe.search('a', 2);
+  expect(data.currentPage).toBe(2);
+  expect(data.hasNextPage).toBe(true);
+  expect(data.totalPages).toBeGreaterThan(2);
+  expect(data.results.length).toBe(24);
 });
 
 test('fetchAnimeInfo: returns anime info with the MAL id', async () => {

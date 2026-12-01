@@ -49,10 +49,11 @@ class AnimePahe extends AnimeParser {
   protected override readonly isDubAvailableSeparately = true;
 
   /**
-   * @param query Search query. The site returns one page of best matches.
+   * @param query Search query
+   * @param page Page number (default: 1)
    */
-  override search = async (query: string): Promise<ISearch<IAnimeResult>> => {
-    const { data } = await this.client.get(`${this.baseUrl}/filter`, { params: { keyword: query } });
+  override search = async (query: string, page: number = 1): Promise<ISearch<IAnimeResult>> => {
+    const { data } = await this.client.get(`${this.baseUrl}/filter`, { params: { keyword: query, page } });
     const $ = load(data);
 
     const seen = new Set<string>();
@@ -74,7 +75,13 @@ class AnimePahe extends AnimeParser {
       .get()
       .filter((result): result is IAnimeResult => !!result);
 
-    return { currentPage: 1, hasNextPage: false, results };
+    const totalPages = Math.max(
+      page,
+      ...$('a[href*="page="]')
+        .map((_, a) => Number(/[?&]page=(\d+)/.exec($(a).attr('href') ?? '')?.[1] ?? 0))
+        .get(),
+    );
+    return { currentPage: page, hasNextPage: $('a[rel="next"]').length > 0, totalPages, results };
   };
 
   /**

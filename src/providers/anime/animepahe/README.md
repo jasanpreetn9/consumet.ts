@@ -22,9 +22,10 @@ AnimePahe ([animepahe.by](https://animepahe.by)) is scraped for search, info and
 
 <h4>Parameters</h4>
 
-| Parameter | Type     | Description                                                |
-| --------- | -------- | ---------------------------------------------------------- |
-| query     | `string` | Query to search for. The site returns one page of matches. |
+| Parameter       | Type     | Description                                 |
+| --------------- | -------- | ------------------------------------------- |
+| query           | `string` | Query to search for.                        |
+| page (optional) | `number` | Page number, 24 results each (default: 1).  |
 
 ```ts
 animepahe.search('frieren').then(data => console.log(data));
@@ -36,6 +37,7 @@ Returns a promise that resolves to [`ISearch<IAnimeResult>`](../../../core/types
 {
   currentPage: 1,
   hasNextPage: false,
+  totalPages: 1,
   results: [
     {
       id: 'frieren-beyond-journeys-end-3f1qe5',
