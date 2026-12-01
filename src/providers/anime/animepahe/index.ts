@@ -118,7 +118,7 @@ class AnimePahe extends AnimeParser {
       malId: Number(malId),
       anilistId: anilistId ? Number(anilistId) : undefined,
       title: h1.text().trim(),
-      japaneseTitle: h1.next('p').text().trim() || undefined,
+      romajiTitle: h1.next('p').text().trim() || undefined,
       synonyms: field('Synonyms', 'Also known as')
         .split(',')
         .map(name => name.trim())

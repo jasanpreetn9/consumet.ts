@@ -69,7 +69,7 @@ Returns a promise that resolves to [`IAnimeInfo`](../../../core/types/anime.ts):
   id: 'frieren-beyond-journeys-end-3f1qe5',
   malId: 52991,
   title: 'Frieren: Beyond Journey’s End',
-  japaneseTitle: 'Sousou no Frieren',
+  romajiTitle: 'Sousou no Frieren',
   synonyms: ['Sousou no Frieren'],
   description: 'The adventure is over but life goes on for an elf mage...',
   type: 'TV',

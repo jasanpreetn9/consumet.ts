@@ -28,6 +28,7 @@ test('fetchAnimeInfo: returns anime info with the MAL id', async () => {
   const data = await animepahe.fetchAnimeInfo(FRIEREN);
   expect(data.title).toBeTruthy();
   expect(data.malId).toBe(52991);
+  expect(data.romajiTitle).toBe('Sousou no Frieren');
   expect(data.genres).toContain('Fantasy');
   expect(data.episodes!.length).toBe(28);
   expect(data.episodes![0].id).toBe(FRIEREN_EP1);
